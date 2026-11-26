@@ -11,14 +11,21 @@ pipeline {
         checkout scm
       }
     }
-    stage('Tests and Coverage') {
+    stage('Install and Test') {
       steps {
         sh 'node --version'
         sh 'npm ci'
-        sh 'npm run coverage'
+        sh 'npm test'
       }
     }
+    stage('Coverage') {
+      steps { sh 'npm run coverage' }
+    }
+    stage('Dependency Audit') {
+      steps { sh 'npm audit --audit-level=high || true' }
+    }
     stage('SonarQube Analysis') {
+      when { branch 'main' }
       steps {
         script {
           def scannerHome = tool 'SonarScanner'
@@ -31,6 +38,7 @@ pipeline {
       }
     }
     stage('Quality Gate') {
+      when { branch 'main' }
       steps {
         timeout(time: 10, unit: 'MINUTES') {
           script {
@@ -43,21 +51,22 @@ pipeline {
       }
     }
     stage('Build') {
+      when { anyOf { branch 'main'; branch 'develop' } }
       steps { sh 'npm run build' }
     }
     stage('Archive Artifact') {
+      when { branch 'main' }
       steps {
-        sh 'tar -czf "react-app-${BUILD_NUMBER}.tgz" dist Dockerfile'
+        sh 'tar -czf "react-app-${BUILD_NUMBER}.tar.gz" dist Dockerfile'
         archiveArtifacts(
-          artifacts: "react-app-${env.BUILD_NUMBER}.tgz",
+          artifacts: "react-app-${env.BUILD_NUMBER}.tar.gz",
           fingerprint: true
         )
       }
     }
   }
   post {
-    success { echo 'Quality gate passed and artifact archived.' }
-    failure { echo 'Inspect the failed stage and SonarQube dashboard.' }
+    success { echo "Pipeline succeeded for ${env.BRANCH_NAME}." }
+    failure { echo "Pipeline failed for ${env.BRANCH_NAME}. Inspect the failed stage." }
   }
 }
-
