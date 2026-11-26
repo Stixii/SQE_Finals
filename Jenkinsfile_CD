@@ -6,7 +6,7 @@ pipeline {
   parameters {
     string(name: 'CI_BUILD_NUMBER', defaultValue: '',
            description: 'Build number of the SQE_Finals/main CI job whose artifact to deploy')
-    choice(name: 'ENVIRONMENT', choices: ['DEV', 'TEST', 'ACC', 'PROD'],
+    choice(name: 'ENVIRONMENT', choices: ['MAIN', 'DEV', 'FEATURE'],
            description: 'Target environment')
   }
 
@@ -23,7 +23,7 @@ pipeline {
             error 'CI_BUILD_NUMBER must be a number, for example 12'
           }
           // One host port and container name per environment so they can run side by side
-          def ports = [DEV: '3001', TEST: '3002', ACC: '3003', PROD: '3004']
+          def ports = [MAIN: '3001', DEV: '3002', FEATURE: '3003']
           def envName = params.ENVIRONMENT.toLowerCase()
           env.HOST_PORT  = ports[params.ENVIRONMENT]
           env.CONTAINER  = "react-app-${envName}"
