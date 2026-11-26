@@ -12,7 +12,7 @@ pipeline {
 
   environment {
     // Multibranch job path is 'JobName/branch'
-     CI_JOB = 'SQE_Finals_CI/main
+     CI_JOB = 'SQE_Finals_CI/main'
   }
 
   stages {
