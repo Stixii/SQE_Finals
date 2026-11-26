@@ -1,46 +1,85 @@
-stage('Download Artifact') {
-  steps {
-    deleteDir()
-    // SQE_Finals is a Multibranch job, so the path is 'JobName/branch'
-    copyArtifacts(
-      projectName: 'SQE_Finals/main',
-      selector: specific("${params.BUILD_NUMBER}"),
-      filter: "react-app-${params.BUILD_NUMBER}.tgz"
-    )
-  }
-}
+// CD pipeline: deploys an archived artifact from the main-branch CI job.
+// It never runs npm. It uses the dist/ and Dockerfile packaged by CI.
+pipeline {
+  agent any
 
-stage('Prepare Files') {
-  steps {
-    // The CI archive contains dist/ and Dockerfile at its root
-    sh 'rm -rf deploy && mkdir deploy'
-    sh "tar -xzf react-app-${params.BUILD_NUMBER}.tgz -C deploy"
-    sh 'ls -la deploy'
-    sh 'test -f deploy/Dockerfile'
+  parameters {
+    string(name: 'CI_BUILD_NUMBER', defaultValue: '',
+           description: 'Build number of the SQE_Finals/main CI job whose artifact to deploy')
+    choice(name: 'ENVIRONMENT', choices: ['DEV', 'TEST', 'ACC', 'PROD'],
+           description: 'Target environment')
   }
-}
 
-stage('Build Docker Image') {
-  steps {
-    sh "docker build -t ${IMAGE_NAME} deploy"
+  environment {
+    // Multibranch job path is 'JobName/branch'
+    CI_JOB = 'SQE_Finals/main'
   }
-}
 
-stage('Deploy to Docker') {
-  steps {
-    script {
-      // One host port per environment so they can run side by side
-      def ports = [DEV: '3001', TEST: '3002', ACC: '3003', PROD: '3004']
-      env.HOST_PORT = ports[params.ENVIRONMENT]
+  stages {
+    stage('Validate') {
+      steps {
+        script {
+          if (!(params.CI_BUILD_NUMBER ==~ /\d+/)) {
+            error 'CI_BUILD_NUMBER must be a number, for example 12'
+          }
+          // One host port and container name per environment so they can run side by side
+          def ports = [DEV: '3001', TEST: '3002', ACC: '3003', PROD: '3004']
+          def envName = params.ENVIRONMENT.toLowerCase()
+          env.HOST_PORT  = ports[params.ENVIRONMENT]
+          env.CONTAINER  = "react-app-${envName}"
+          env.IMAGE_NAME = "react-app-${envName}:${params.CI_BUILD_NUMBER}"
+        }
+        echo "Selected CI build number : ${params.CI_BUILD_NUMBER}"
+        echo "Environment              : ${params.ENVIRONMENT}"
+        echo "This CD build number     : ${env.BUILD_NUMBER}"
+      }
     }
-    sh "docker rm -f ${CONTAINER} || true"
-    sh "docker run -d --name ${CONTAINER} -p ${HOST_PORT}:80 ${IMAGE_NAME}"
-  }
-}
 
-stage('Verify') {
-  steps {
-    sh "docker ps --filter name=${CONTAINER}"
-    echo "Deployed ${params.ENVIRONMENT} build ${params.BUILD_NUMBER} at http://localhost:${HOST_PORT}"
+    stage('Download Artifact') {
+      steps {
+        deleteDir()
+        // The filter accepts both .tgz and .tar.gz archive names
+        copyArtifacts(
+          projectName: env.CI_JOB,
+          selector: specific("${params.CI_BUILD_NUMBER}"),
+          filter: "react-app-${params.CI_BUILD_NUMBER}.t*gz"
+        )
+      }
+    }
+
+    stage('Prepare Files') {
+      steps {
+        // The CI archive contains dist/ and Dockerfile at its root
+        sh """
+          rm -rf deploy && mkdir deploy
+          ARTIFACT=\$(ls react-app-${params.CI_BUILD_NUMBER}.t*gz | head -n 1)
+          echo "Extracting \$ARTIFACT"
+          tar -xzf "\$ARTIFACT" -C deploy
+          ls -la deploy
+          test -f deploy/Dockerfile
+          test -d deploy/dist
+        """
+      }
+    }
+
+    stage('Build Docker Image') {
+      steps {
+        sh 'docker build -t "$IMAGE_NAME" deploy'
+      }
+    }
+
+    stage('Deploy to Docker') {
+      steps {
+        sh 'docker rm -f "$CONTAINER" || true'
+        sh 'docker run -d --name "$CONTAINER" -p "$HOST_PORT":80 "$IMAGE_NAME"'
+      }
+    }
+
+    stage('Verify') {
+      steps {
+        sh 'docker ps --filter name="$CONTAINER"'
+        echo "Deployed ${params.ENVIRONMENT} from CI build ${params.CI_BUILD_NUMBER} at http://localhost:${env.HOST_PORT}"
+      }
+    }
   }
 }
