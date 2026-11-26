@@ -1,3 +1,5 @@
+properties([copyArtifactPermission('SQE_Finals_CD')])
+
 pipeline {
   agent any
   options { skipDefaultCheckout(true) }
