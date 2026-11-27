@@ -16,7 +16,7 @@ test('renders the title and result', () => {
 
 
 test('labels a passing score', () => {
-  expect(resultLabel(85)).toBe('Passed');
+  expect(resultLabel(40)).toBe('Passed');
 });
 
 
