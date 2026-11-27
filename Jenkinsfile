@@ -29,7 +29,7 @@ pipeline {
       steps {
         script {
           def scannerHome = tool 'SonarScanner'
-          withSonarQubeEnv('sonarqube-token') {
+          withSonarQubeEnv('SonarQube-Lab') {
             withEnv(["SCANNER_HOME=${scannerHome}"]) {
               sh '"$SCANNER_HOME/bin/sonar-scanner"'
             }
