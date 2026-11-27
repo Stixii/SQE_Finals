@@ -3,9 +3,9 @@ export function resultLabel(score) {
     return 'Invalid score';
   }
   if (score >= 75) {
-    return 'Passed';
+    return 'Needs improvement';
   }
-  return 'Needs improvement';
+  return 'Passed';
 }
 
 export function createGradeSubmitHandler(onResult) {
