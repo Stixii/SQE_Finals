@@ -41,42 +41,65 @@ pipeline {
             }
         }
 
-stage('SonarQube Analysis and Quality Gate') {
-            when {
-                anyOf {
-                    branch 'main'
-                    branch 'feature/sonar-failure-demo'
+stage('SonarQube Analysis') {
+    when {
+        anyOf {
+            branch 'main'
+            branch 'feature/sonar-failure-demo'
+        }
+    }
+
+    steps {
+        script {
+            def scannerHome = tool 'SonarScanner'
+
+            if (env.BRANCH_NAME == 'feature/sonar-failure-demo') {
+                withSonarQubeEnv(
+                    installationName: 'Stixii-SQ-Final',
+                    credentialsId: 'sqe-finals-failure-demo-token'
+                ) {
+                    sh """
+                        "${scannerHome}/bin/sonar-scanner" \
+                            -Dsonar.projectKey=SQE-Finals---Failure-Demo \
+                            -Dsonar.projectName="SQE Finals - Failure Demo" \
+                            -Dsonar.qualitygate.wait=false
+                    """
                 }
-            }
-
-            steps {
-                script {
-                    def scannerHome = tool 'SonarScanner'
-
-                    if (env.BRANCH_NAME == 'feature/sonar-failure-demo') {
-                        withSonarQubeEnv(
-                            installationName: 'Stixii-SQ-Final',
-                            credentialsId: 'sqe-finals-failure-demo-token'
-                        ) {
-                            sh """
-                                "${scannerHome}/bin/sonar-scanner" \
-                                    -Dsonar.projectKey=SQE-Finals---Failure-Demo \
-                                    -Dsonar.projectName="SQE Finals - Failure Demo"
-                            """
-                        }
-                    } else {
-                        withSonarQubeEnv('Stixii-SQ-Final') {
-                            sh """
-                                "${scannerHome}/bin/sonar-scanner" \
-                                    -Dsonar.projectKey=SQE-Finals \
-                                    -Dsonar.projectName=SQE-Finals
-                            """
-                        }
-                    }
+            } else {
+                withSonarQubeEnv('Stixii-SQ-Final') {
+                    sh """
+                        "${scannerHome}/bin/sonar-scanner" \
+                            -Dsonar.projectKey=SQE-Finals \
+                            -Dsonar.projectName=SQE-Finals \
+                            -Dsonar.qualitygate.wait=false
+                    """
                 }
             }
         }
+    }
+}
+stage('Quality Gate') {
+    when {
+        anyOf {
+            branch 'main'
+            branch 'feature/sonar-failure-demo'
+        }
+    }
 
+    steps {
+        timeout(time: 10, unit: 'MINUTES') {
+            script {
+                def gate = waitForQualityGate()
+
+                if (gate.status != 'OK') {
+                    error "Quality gate failed: ${gate.status}"
+                }
+
+                echo "Quality Gate passed: ${gate.status}"
+            }
+        }
+    }
+}
         stage('Build') {
             when {
                 anyOf {
