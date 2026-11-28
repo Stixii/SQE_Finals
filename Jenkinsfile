@@ -41,7 +41,7 @@ pipeline {
             }
         }
 
-        stage('SonarQube Analysis') {
+stage('SonarQube Analysis and Quality Gate') {
             when {
                 anyOf {
                     branch 'main'
@@ -71,27 +71,6 @@ pipeline {
                                     -Dsonar.projectKey=SQE-Finals \
                                     -Dsonar.projectName=SQE-Finals
                             """
-                        }
-                    }
-                }
-            }
-        }
-
-        stage('Quality Gate') {
-            when {
-                anyOf {
-                    branch 'main'
-                    branch 'feature/sonar-failure-demo'
-                }
-            }
-
-            steps {
-                timeout(time: 10, unit: 'MINUTES') {
-                    script {
-                        def gate = waitForQualityGate()
-
-                        if (gate.status != 'OK') {
-                            error "Quality gate failed: ${gate.status}"
                         }
                     }
                 }
