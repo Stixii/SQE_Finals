@@ -25,31 +25,36 @@ pipeline {
       steps { sh 'npm audit --audit-level=high || true' }
     }
     stage('SonarQube Analysis') {
-      when { branch 'main' }
-      steps {
+    when { branch 'main' }
+    steps {
         script {
-          def scannerHome = tool 'SonarScanner'
-          withSonarQubeEnv('SonarQube-Lab') {
-            withEnv(["SCANNER_HOME=${scannerHome}"]) {
-              sh '"$SCANNER_HOME/bin/sonar-scanner"'
+            def scannerHome = tool 'SonarScanner'
+
+            withSonarQubeEnv('Stixii-SQ-Final') {
+                sh """
+                    "\${scannerHome}/bin/sonar-scanner" \
+                    -Dsonar.projectKey=SQE-Finals \
+                    -Dsonar.projectName=SQE-Finals
+                """
             }
-          }
         }
-      }
     }
-    stage('Quality Gate') {
-      when { branch 'main' }
-      steps {
+}
+
+stage('Quality Gate') {
+    when { branch 'main' }
+    steps {
         timeout(time: 10, unit: 'MINUTES') {
-          script {
-            def gate = waitForQualityGate()
-            if (gate.status != 'OK') {
-              error "Quality gate failed: ${gate.status}"
+            script {
+                def gate = waitForQualityGate()
+
+                if (gate.status != 'OK') {
+                    error "Quality gate failed: \${gate.status}"
+                }
             }
-          }
         }
-      }
     }
+}
     stage('Build') {
       when { anyOf { branch 'main'; branch 'develop' } }
       steps { sh 'npm run build' }
